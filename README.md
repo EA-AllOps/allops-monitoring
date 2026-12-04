@@ -211,7 +211,6 @@ Configure Grafana to listen only on the monitoring instance's loopback interface
 
 ```bash
 sudo mkdir -p /etc/systemd/system/grafana-server.service.d
-
 sudo tee /etc/systemd/system/grafana-server.service.d/override.conf >/dev/null <<'EOF'
 [Service]
 Environment="GF_SERVER_HTTP_ADDR=0.0.0.0"
@@ -219,6 +218,8 @@ EOF
 
 sudo systemctl daemon-reload
 sudo systemctl enable --now grafana-server
+sudo systemctl restart grafana-server
+sudo systemctl status grafana-server --no-pager
 ```
 
 Verify:
