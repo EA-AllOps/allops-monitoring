@@ -207,26 +207,46 @@ Prometheus should now show alerts under **Alerts** at `http://localhost:9090/ale
 
 ## 5. Test Discord delivery
 
-To test the complete Prometheus → Alertmanager → Discord path without stopping a real service, submit a temporary alert directly to Alertmanager from the monitoring EC2:
+The rules file currently includes a **temporary, always-firing** `PrometheusDiscordPipelineTest` rule (`expr: vector(1)`) so you can test delivery from Prometheus through Alertmanager to Discord. Install/copy the updated rules file to the monitoring EC2 as described above, then validate and restart Prometheus:
+
+```bash
+sudo /usr/local/bin/promtool check rules \
+  /etc/prometheus/rules/allops-and-ec2.rules.yml
+sudo systemctl restart prometheus
+```
+
+Open Prometheus **Alerts** (`http://localhost:9090/alerts` through your secure access method) and confirm `PrometheusDiscordPipelineTest` is firing. Allow Alertmanager's configured `group_wait` (30 seconds) plus delivery time, then confirm the message arrives in Discord.
+
+**Remove the temporary test rule as soon as the notification is confirmed.** It always fires and will continue to send reminders at `repeat_interval` while present. Delete the `discord-pipeline-test` group from the rule file on your computer and on the monitoring EC2, then validate and restart Prometheus:
+
+```bash
+sudo /usr/local/bin/promtool check rules \
+  /etc/prometheus/rules/allops-and-ec2.rules.yml
+sudo systemctl restart prometheus
+```
+
+The alert will resolve after Prometheus reloads the rules. The manual Alertmanager API test described below is an alternative if you do not want to install an always-firing rule.
+
+Alternatively, to test delivery without a Prometheus rule, submit a temporary alert directly to Alertmanager from the monitoring EC2:
 
 ```bash
 curl -fsS -X POST \
   -H 'Content-Type: application/json' \
   --data-binary '[{
     "labels": {
-      "alertname": "AllOpsDiscordTest",
+      "alertname": "AllOpsDiscordApiTest",
       "severity": "warning",
       "instance": "manual-test"
     },
     "annotations": {
       "summary": "Test Discord alert delivery",
-      "description": "This is a manual Alertmanager Discord webhook test."
+      "description": "Manual Alertmanager Discord webhook test."
     }
   }]' \
   http://127.0.0.1:9093/api/v2/alerts
 ```
 
-Allow the configured `group_wait` (30 seconds) plus delivery time, then check the Discord channel. The manually submitted alert may remain active until it expires; use Alertmanager's UI or API to confirm it resolved/expired before considering the test complete.
+An HTTP `200` means Alertmanager accepted the alert; `curl -fsS` prints no body on success. Allow `group_wait` and delivery time, then confirm it in Discord.
 
 ## 6. Verify and troubleshoot
 
