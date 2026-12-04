@@ -1,0 +1,111 @@
+groups:
+  - name: allops-application
+    rules:
+      - alert: AllOpsTargetDown
+        expr: up{job="allops-ec2"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "AllOps metrics target is down"
+          description: "Prometheus cannot scrape the AllOps metrics endpoint at {{ $labels.instance }}."
+
+      - alert: AllOpsHighRequestLatency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, instance) (
+              rate(allops_http_request_duration_seconds_bucket{job="allops-ec2"}[5m])
+            )
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AllOps p95 request latency is high"
+          description: "AllOps p95 request latency is above 1 second at {{ $labels.instance }}."
+
+      - alert: AllOpsHigh5xxRate
+        expr: |
+          (
+            sum by (instance) (
+              rate(allops_http_requests_total{job="allops-ec2", status=~"5.."}[5m])
+            )
+            /
+            sum by (instance) (
+              rate(allops_http_requests_total{job="allops-ec2"}[5m])
+            )
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AllOps server error ratio is high"
+          description: "More than 5% of AllOps requests returned HTTP 5xx for 5 minutes at {{ $labels.instance }}."
+
+  - name: ec2-infrastructure
+    rules:
+      - alert: NodeExporterTargetDown
+        expr: up{job="ec2-node-exporters"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "EC2 Node Exporter target is down"
+          description: "Prometheus cannot scrape Node Exporter at {{ $labels.instance }}."
+
+      - alert: Ec2HighCpuUsage
+        expr: |
+          100 * (
+            1 - avg by (instance) (
+              rate(node_cpu_seconds_total{job="ec2-node-exporters", mode="idle"}[5m])
+            )
+          ) > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 CPU usage is high"
+          description: "CPU usage has remained above 85% for 10 minutes on {{ $labels.instance }}."
+
+      - alert: Ec2LowAvailableMemory
+        expr: |
+          100 * (
+            node_memory_MemAvailable_bytes{job="ec2-node-exporters"}
+            /
+            node_memory_MemTotal_bytes{job="ec2-node-exporters"}
+          ) < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 available memory is low"
+          description: "Available memory has remained below 10% for 5 minutes on {{ $labels.instance }}."
+
+      - alert: Ec2LowDiskSpace
+        expr: |
+          100 * (
+            node_filesystem_avail_bytes{
+              job="ec2-node-exporters",
+              fstype!~"tmpfs|devtmpfs|overlay|squashfs",
+              mountpoint!~"/run.*"
+            }
+            /
+            node_filesystem_size_bytes{
+              job="ec2-node-exporters",
+              fstype!~"tmpfs|devtmpfs|overlay|squashfs",
+              mountpoint!~"/run.*"
+            }
+          ) < 10
+          and
+          node_filesystem_readonly{
+            job="ec2-node-exporters",
+            fstype!~"tmpfs|devtmpfs|overlay|squashfs",
+            mountpoint!~"/run.*"
+          } == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "EC2 filesystem has low free space"
+          description: "Filesystem {{ $labels.mountpoint }} on {{ $labels.instance }} has less than 10% free space."
