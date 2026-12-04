@@ -214,7 +214,7 @@ sudo mkdir -p /etc/systemd/system/grafana-server.service.d
 
 sudo tee /etc/systemd/system/grafana-server.service.d/override.conf >/dev/null <<'EOF'
 [Service]
-Environment="GF_SERVER_HTTP_ADDR=127.0.0.1"
+Environment="GF_SERVER_HTTP_ADDR="0.0.0.0"
 EOF
 
 sudo systemctl daemon-reload
