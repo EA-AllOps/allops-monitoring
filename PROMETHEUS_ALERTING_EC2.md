@@ -136,16 +136,29 @@ curl -fsS http://127.0.0.1:9093/-/ready
 
 ## 4. Install Prometheus alert rules
 
-Copy the rule file [`prometheus-alerting/allops-and-ec2.rules.yml`](./prometheus-alerting/allops-and-ec2.rules.yml) to the monitoring EC2 at `/etc/prometheus/rules/allops-and-ec2.rules.yml`:
+From your **computer**, run this from the repository root (the directory containing `prometheus-alerting/`). Replace the key path and host with the SSH details you use for the monitoring EC2:
+
+```bash
+scp -i /path/to/your-key.pem \
+  prometheus-alerting/allops-and-ec2.rules.yml \
+  ec2-user@MONITORING_EC2_HOST:/tmp/allops-and-ec2.rules.yml
+```
+
+Then, on the **monitoring EC2**, install the uploaded file with permissions Prometheus can read:
 
 ```bash
 sudo install -d -o root -g prometheus -m 0750 /etc/prometheus/rules
 sudo install -o root -g prometheus -m 0640 \
-  /path/to/allops-and-ec2.rules.yml \
+  /tmp/allops-and-ec2.rules.yml \
   /etc/prometheus/rules/allops-and-ec2.rules.yml
 ```
 
-If copying from a local machine, transfer the file to the monitoring EC2 first, then replace `/path/to/allops-and-ec2.rules.yml` with its actual path there.
+If the rule file is already present at `/etc/prometheus/rules/allops-and-ec2.rules.yml`, do not use that same path as both arguments to `install`. Just set its owner and permissions:
+
+```bash
+sudo chown root:prometheus /etc/prometheus/rules/allops-and-ec2.rules.yml
+sudo chmod 0640 /etc/prometheus/rules/allops-and-ec2.rules.yml
+```
 
 Add these top-level sections to `/etc/prometheus/prometheus.yml`, preserving its existing `global` and `scrape_configs`:
 
