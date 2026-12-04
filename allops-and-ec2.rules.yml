@@ -1,4 +1,16 @@
 groups:
+  # TEMPORARY: remove this test group after confirming the Discord notification.
+  - name: discord-pipeline-test
+    rules:
+      - alert: PrometheusDiscordPipelineTest
+        expr: vector(1)
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus to Discord test"
+          description: "Temporary always-firing test alert; remove after confirming delivery."
+
   - name: allops-application
     rules:
       - alert: AllOpsTargetDown
